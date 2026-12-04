@@ -1,9 +1,12 @@
-[package]
-name = "joplin-search-provider"
-version = "1.0.0"
+[workspace]
+resolver = "2"
+members = ["core", "viewer", "search-provider"]
+
+[workspace.package]
+version = "1.1.0"
 edition = "2024"
 
-[dependencies]
-zbus = { version = "6.5.0", features = ["tokio"] }
+[workspace.dependencies]
 rusqlite = { version = "0.43.0", features = ["bundled"] }
 tokio = { version = "1", features = ["full"] }
+zbus = { version = "6.5.0", features = ["tokio"] }

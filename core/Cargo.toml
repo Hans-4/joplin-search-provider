@@ -1,0 +1,9 @@
+[package]
+# Not named "core": that would shadow the built-in `core` crate and break
+# macro expansions that reference `::core::...` (tokio, zbus, ...).
+name = "joplin-core"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+rusqlite.workspace = true

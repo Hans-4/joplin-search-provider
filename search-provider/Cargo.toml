@@ -1,0 +1,10 @@
+[package]
+name = "search-provider"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+joplin-core = { path = "../core" }
+rusqlite.workspace = true
+tokio.workspace = true
+zbus.workspace = true

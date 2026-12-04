@@ -1,7 +1,4 @@
-mod sql;
-
-use rusqlite::Result;
-use sql::Sql;
+use joplin_core::Sql;
 use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Duration;
