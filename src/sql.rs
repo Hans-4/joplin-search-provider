@@ -16,7 +16,7 @@ impl Sql {
     }
 
     pub fn get_results(&self, arguments: Vec<String>) -> Result<Vec<String>> {
-        //Cuts sql characters from user input
+        ///Cuts sql characters from user input
         fn escape_like(s: &str) -> String {
             s.replace('\\', "\\\\")
                 .replace('%', "\\%")
@@ -35,6 +35,11 @@ impl Sql {
             params.push(arg.clone());
             params.push(format!("%{}%", escape_like(arg)));
 
+            //Weights different types of results:
+            // 1. exact match
+            // 2. starts with term
+            // 3. starts after a space
+            // 4. starts mid-word
             title_cases.push(format!(
                 "CASE \
                  WHEN title COLLATE NOCASE = ?{exact} THEN 100 \
@@ -43,7 +48,7 @@ impl Sql {
                  WHEN title COLLATE NOCASE LIKE ?{pattern} ESCAPE '\\' THEN 50 \
                  ELSE 0 END"
             ));
-
+            //Worth less than matches in title
             body_cases.push(format!(
                 "CASE \
                  WHEN body LIKE ?{exact} || '%' THEN 70 \
@@ -53,11 +58,6 @@ impl Sql {
             ));
         }
 
-        let tag = format!(
-                "SELECT id FROM (SELECT id, ({}) AS score FROM tags) \
-                 WHERE score > 0 ORDER BY score DESC",
-                title_cases.join(" + ")
-        );
         let note = format!(
                 "SELECT id FROM (SELECT id, ({} + {}) AS score FROM notes) \
                     WHERE score > 0 ORDER BY score DESC",
@@ -69,8 +69,13 @@ impl Sql {
                     WHERE score > 0 ORDER BY score DESC",
                 title_cases.join(" + ")
         );
+        let tag = format!(
+            "SELECT id FROM (SELECT id, ({}) AS score FROM tags) \
+                 WHERE score > 0 ORDER BY score DESC",
+            title_cases.join(" + ")
+        );
 
-        let queries = [tag, folder, note];
+        let queries = [folder, note, tag];
 
         let mut result = Vec::new();
             for query in queries {
