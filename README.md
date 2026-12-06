@@ -2,6 +2,8 @@
 
 By default, Joplin doesn't integrate into the Gnome Shell search. This simple package, written in Rust, fixes that.
 
+<img width="1043" height="317" alt="demo image" src="https://github.com/user-attachments/assets/a64d6f3e-93e0-4748-81ef-177290a6eae2" />
+
 ## Installation
 
 ### From RPM Package (Fedora)
