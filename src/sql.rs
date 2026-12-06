@@ -16,42 +16,76 @@ impl Sql {
     }
 
     pub fn get_results(&self, arguments: Vec<String>) -> Result<Vec<String>> {
+        //Cuts sql characters from user input
+        fn escape_like(s: &str) -> String {
+            s.replace('\\', "\\\\")
+                .replace('%', "\\%")
+                .replace('_', "\\_") }
+
         if arguments.is_empty() {
             return Ok(Vec::new());
         }
 
-        let mut note_conditions = Vec::new();
-        let mut tag_conditions = Vec::new();
-        let mut folder_conditions = Vec::new();
+        let mut params: Vec<String> = Vec::new();
+        let mut title_cases: Vec<String> = Vec::new();
+        let mut body_cases: Vec<String> = Vec::new();
+        for (i, arg) in arguments.iter().enumerate() {
+            let exact = i * 2 + 1;
+            let pattern = i * 2 + 2;
+            params.push(arg.clone());
+            params.push(format!("%{}%", escape_like(arg)));
 
-        for arg in &arguments {
-            note_conditions.push(format!("(title LIKE '%{}%' OR body LIKE '%{}%')", arg, arg));
-            tag_conditions.push(format!("(title LIKE '%{}%')", arg));
-            folder_conditions.push(format!("(title LIKE '%{}%')", arg));
+            title_cases.push(format!(
+                "CASE \
+                 WHEN title COLLATE NOCASE = ?{exact} THEN 100 \
+                 WHEN title COLLATE NOCASE LIKE ?{exact} || '%' THEN 80 \
+                 WHEN title COLLATE NOCASE LIKE '% ' || ?{pattern} ESCAPE '\\' THEN 70 \
+                 WHEN title COLLATE NOCASE LIKE ?{pattern} ESCAPE '\\' THEN 50 \
+                 ELSE 0 END"
+            ));
+
+            body_cases.push(format!(
+                "CASE \
+                 WHEN body LIKE ?{exact} || '%' THEN 70 \
+                 WHEN body LIKE '% ' || ?{pattern} ESCAPE '\\' THEN 60 \
+                 WHEN body LIKE ?{pattern} ESCAPE '\\' THEN 40 \
+                 ELSE 0 END"
+            ));
         }
 
-        let queries = vec![
-            format!(
-                "SELECT DISTINCT id FROM tags WHERE {}",
-                tag_conditions.join(" AND ")
-            ),
-            format!(
-                "SELECT DISTINCT id FROM folders WHERE {}",
-                folder_conditions.join(" AND ")
-            ),
-            format!(
-                "SELECT DISTINCT id FROM notes WHERE {}",
-                note_conditions.join(" AND ")
-            ),
-        ];
+        let tag = format!(
+                "SELECT id FROM (SELECT id, ({}) AS score FROM tags) \
+                 WHERE score > 0 ORDER BY score DESC",
+                title_cases.join(" + ")
+        );
+        let note = format!(
+                "SELECT id FROM (SELECT id, ({} + {}) AS score FROM notes) \
+                    WHERE score > 0 ORDER BY score DESC",
+                title_cases.join(" + "),
+                body_cases.join(" + ")
+        );
+        let folder = format!(
+                "SELECT id FROM (SELECT id, ({}) AS score FROM folders) \
+                    WHERE score > 0 ORDER BY score DESC",
+                title_cases.join(" + ")
+        );
+
+        let queries = [tag, folder, note];
 
         let mut result = Vec::new();
-        for query in queries {
-            let mut stmt = self.conn.prepare(&query)?;
-            for row in stmt.query_map([], |row| row.get::<_, String>(0))? {
-                result.push(row?);
+            for query in queries {
+
+                let mut stmt = self.conn.prepare(&query)?;
+
+                let rows = stmt.query_map(rusqlite::params_from_iter(params.iter()), |row| {
+                    row.get::<_, String>(0)
+                })?;
+
+                for row in rows {
+                    result.push(row?);
+                }
             }
-        }
+        println!("result: {:?}", result);
         Ok(result)
     }
 
