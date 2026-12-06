@@ -20,7 +20,8 @@ impl Sql {
         fn escape_like(s: &str) -> String {
             s.replace('\\', "\\\\")
                 .replace('%', "\\%")
-                .replace('_', "\\_") }
+                .replace('_', "\\_")
+        }
 
         if arguments.is_empty() {
             return Ok(Vec::new());
@@ -59,15 +60,15 @@ impl Sql {
         }
 
         let note = format!(
-                "SELECT id FROM (SELECT id, ({} + {}) AS score FROM notes) \
+            "SELECT id FROM (SELECT id, ({} + {}) AS score FROM notes) \
                     WHERE score > 0 ORDER BY score DESC",
-                title_cases.join(" + "),
-                body_cases.join(" + ")
+            title_cases.join(" + "),
+            body_cases.join(" + ")
         );
         let folder = format!(
-                "SELECT id FROM (SELECT id, ({}) AS score FROM folders) \
+            "SELECT id FROM (SELECT id, ({}) AS score FROM folders) \
                     WHERE score > 0 ORDER BY score DESC",
-                title_cases.join(" + ")
+            title_cases.join(" + ")
         );
         let tag = format!(
             "SELECT id FROM (SELECT id, ({}) AS score FROM tags) \
@@ -78,19 +79,17 @@ impl Sql {
         let queries = [folder, note, tag];
 
         let mut result = Vec::new();
-            for query in queries {
+        for query in queries {
+            let mut stmt = self.conn.prepare(&query)?;
 
-                let mut stmt = self.conn.prepare(&query)?;
+            let rows = stmt.query_map(rusqlite::params_from_iter(params.iter()), |row| {
+                row.get::<_, String>(0)
+            })?;
 
-                let rows = stmt.query_map(rusqlite::params_from_iter(params.iter()), |row| {
-                    row.get::<_, String>(0)
-                })?;
-
-                for row in rows {
-                    result.push(row?);
-                }
+            for row in rows {
+                result.push(row?);
             }
-        println!("result: {:?}", result);
+        }
         Ok(result)
     }
 
@@ -158,14 +157,24 @@ impl Sql {
             },
         )?;
 
+        let mut by_id: HashMap<String, (String, Option<String>)> = HashMap::new();
         for row in rows {
             let (id, name, description) = row?;
-            let mut metadata = HashMap::new();
-            metadata.insert("id".to_string(), id);
-            metadata.insert("name".to_string(), name);
-            metadata.insert("description".to_string(), description.unwrap_or_default());
-            metadata.insert("icon".to_string(), icon.to_string());
-            result.push(metadata);
+            by_id.insert(id, (name, description));
+        }
+
+        for id in ids {
+            if let Some((name, description)) = by_id.get(id) {
+                let mut metadata = HashMap::new();
+                metadata.insert("id".to_string(), id.clone());
+                metadata.insert("name".to_string(), name.clone());
+                metadata.insert(
+                    "description".to_string(),
+                    description.clone().unwrap_or_default(),
+                );
+                metadata.insert("icon".to_string(), icon.to_string());
+                result.push(metadata);
+            }
         }
 
         Ok(())
