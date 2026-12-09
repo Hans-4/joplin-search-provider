@@ -15,7 +15,7 @@ impl Sql {
         Ok(Sql { conn, _db_path })
     }
 
-    pub fn get_results(&self, arguments: Vec<String>) -> Result<Vec<String>> {
+    pub fn get_results(&self, arguments: Vec<String>, previous_ids: Vec<String>) -> Result<Vec<String>> {
         ///Cuts sql characters from user input
         fn escape_like(s: &str) -> String {
             s.replace('\\', "\\\\")
@@ -27,12 +27,19 @@ impl Sql {
             return Ok(Vec::new());
         }
 
+        let (id_filter, param_offset) = if previous_ids.is_empty() {
+            (String::new(), 0) // initial search: full scan
+        } else {
+            let placeholders: Vec<String> = (1..=previous_ids.len()).map(|i| format!("?{i}")).collect();
+            (format!("WHERE id IN ({})", placeholders.join(", ")), previous_ids.len())
+        };
+
         let mut params: Vec<String> = Vec::new();
         let mut title_cases: Vec<String> = Vec::new();
         let mut body_cases: Vec<String> = Vec::new();
         for (i, arg) in arguments.iter().enumerate() {
-            let exact = i * 2 + 1;
-            let pattern = i * 2 + 2;
+            let exact = param_offset + i * 2 + 1;
+            let pattern = param_offset + i * 2 + 2;
             params.push(arg.clone());
             params.push(format!("%{}%", escape_like(arg)));
 
@@ -60,20 +67,23 @@ impl Sql {
         }
 
         let note = format!(
-            "SELECT id FROM (SELECT id, ({} + {}) AS score FROM notes) \
-                    WHERE score > 0 ORDER BY score DESC",
+            "SELECT id FROM (SELECT id, ({} + {}) AS score FROM notes {}) \
+            WHERE score > 0 ORDER BY score DESC",
             title_cases.join(" + "),
-            body_cases.join(" + ")
+            body_cases.join(" + "),
+            id_filter
         );
         let folder = format!(
-            "SELECT id FROM (SELECT id, ({}) AS score FROM folders) \
+            "SELECT id FROM (SELECT id, ({}) AS score FROM folders {}) \
                     WHERE score > 0 ORDER BY score DESC",
-            title_cases.join(" + ")
+            title_cases.join(" + "),
+            id_filter
         );
         let tag = format!(
-            "SELECT id FROM (SELECT id, ({}) AS score FROM tags) \
+            "SELECT id FROM (SELECT id, ({}) AS score FROM tags {}) \
                  WHERE score > 0 ORDER BY score DESC",
-            title_cases.join(" + ")
+            title_cases.join(" + "),
+            id_filter
         );
 
         let queries = [folder, note, tag];

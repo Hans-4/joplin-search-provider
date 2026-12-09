@@ -25,7 +25,7 @@ impl MyInterface {
 impl MyInterface {
     async fn get_initial_result_set(&mut self, argument: Vec<String>) -> Vec<String> {
         let sql = self.sql.lock().await;
-        sql.get_results(argument).unwrap_or_else(|e| {
+        sql.get_results(argument, Vec::new()).unwrap_or_else(|e| {
             eprintln!("get_results failed: {e}");
             Vec::new()
         })
@@ -33,11 +33,11 @@ impl MyInterface {
 
     async fn get_subsearch_result_set(
         &mut self,
-        _previous_results: Vec<String>,
+        previous_results: Vec<String>,
         arguments: Vec<String>,
     ) -> Vec<String> {
         let sql = self.sql.lock().await;
-        sql.get_results(arguments).unwrap_or_else(|e| {
+        sql.get_results(arguments, previous_results).unwrap_or_else(|e| {
             eprintln!("get_results failed: {e}");
             Vec::new()
         })
