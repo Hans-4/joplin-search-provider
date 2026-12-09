@@ -37,10 +37,11 @@ impl MyInterface {
         arguments: Vec<String>,
     ) -> Vec<String> {
         let sql = self.sql.lock().await;
-        sql.get_results(arguments, previous_results).unwrap_or_else(|e| {
-            eprintln!("get_results failed: {e}");
-            Vec::new()
-        })
+        sql.get_results(arguments, previous_results)
+            .unwrap_or_else(|e| {
+                eprintln!("get_results failed: {e}");
+                Vec::new()
+            })
     }
 
     async fn get_result_metas(

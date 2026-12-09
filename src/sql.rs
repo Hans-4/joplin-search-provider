@@ -15,7 +15,11 @@ impl Sql {
         Ok(Sql { conn, _db_path })
     }
 
-    pub fn get_results(&self, arguments: Vec<String>, previous_ids: Vec<String>) -> Result<Vec<String>> {
+    pub fn get_results(
+        &self,
+        arguments: Vec<String>,
+        previous_ids: Vec<String>,
+    ) -> Result<Vec<String>> {
         ///Cuts sql characters from user input
         fn escape_like(s: &str) -> String {
             s.replace('\\', "\\\\")
@@ -30,8 +34,12 @@ impl Sql {
         let (id_filter, param_offset) = if previous_ids.is_empty() {
             (String::new(), 0) // initial search: full scan
         } else {
-            let placeholders: Vec<String> = (1..=previous_ids.len()).map(|i| format!("?{i}")).collect();
-            (format!("WHERE id IN ({})", placeholders.join(", ")), previous_ids.len())
+            let placeholders: Vec<String> =
+                (1..=previous_ids.len()).map(|i| format!("?{i}")).collect();
+            (
+                format!("WHERE id IN ({})", placeholders.join(", ")),
+                previous_ids.len(),
+            )
         };
 
         let mut params: Vec<String> = Vec::new();
