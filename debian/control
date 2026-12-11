@@ -1,0 +1,21 @@
+Source: joplin-search-provider
+Section: utils
+Priority: optional
+Maintainer: Hans-4 <hannes.dev@gmx.de>
+Build-Depends:
+  debhelper-compat (= 13),
+  cargo,
+  gcc,
+  pkg-config,
+  libglib2.0-dev,
+  libsqlite3-dev
+Standards-Version: 4.6.2
+Homepage: https://github.com/Hans-4/joplin-search-provider
+Rules-Requires-Root: no
+
+Package: joplin-search-provider
+Architecture: any
+Depends: ${misc:Depends}, ${shlibs:Depends}
+Description: GNOME Shell Search Provider for Joplin notes
+ GNOME Shell Search Provider that integrates Joplin note search into
+ GNOME Shell's search.

@@ -1,5 +1,5 @@
 Name:           joplin-search-provider
-Version:        1.2.0
+Version:        1.2.1
 Release:        1%{?dist}
 Summary:        GNOME Shell Search Provider for Joplin notes
 
@@ -39,6 +39,10 @@ install -Dm0644 data/io.github.hans4.JoplinSearchProvider.service \
 %{_datadir}/gnome-shell/search-providers/io.github.hans4.JoplinSearchProvider.search-provider.ini
 
 %changelog
+* Fri Dec 11 2026 Hans-4 <hannes.dev@gmx.de> - 1.2.1-1
+- Fix subsearch filtering
+- Improve preview
+
 * Sun Dec 06 2026 Hans-4 <hannes.dev@gmx.de> - 1.2.0-1
 - Implement weighted search
 
