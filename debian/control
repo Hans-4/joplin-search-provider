@@ -18,4 +18,4 @@ Architecture: any
 Depends: ${misc:Depends}, ${shlibs:Depends}
 Description: GNOME Shell Search Provider for Joplin notes
  GNOME Shell Search Provider that integrates Joplin note search into
- GNOME Shell's Activities overview.
+ GNOME Shell's search.
