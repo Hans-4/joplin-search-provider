@@ -111,7 +111,11 @@ impl Sql {
         Ok(result)
     }
 
-    pub fn get_metas(&self, ids: Vec<String>, terms: Vec<String>) -> Result<Vec<HashMap<String, String>>> {
+    pub fn get_metas(
+        &self,
+        ids: Vec<String>,
+        terms: Vec<String>,
+    ) -> Result<Vec<HashMap<String, String>>> {
         if ids.is_empty() {
             return Ok(Vec::new());
         }
@@ -139,8 +143,7 @@ impl Sql {
             "SELECT id, title, SUBSTRING(body, MAX(INSTR(body, '{}') - 10, 1), 100)
             FROM notes
             WHERE id IN ({})",
-            term,
-            placeholders
+            term, placeholders
         );
 
         let folder_query = format!(
