@@ -1,0 +1,40 @@
+on:
+  push:
+    tags:
+      - 'v*'
+
+name: Create RPM Release
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Create RPM Release
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Verify tag is on main
+        run: |
+          git fetch origin main
+          git merge-base --is-ancestor "$(git rev-parse HEAD^{commit})" origin/main || {
+            echo "::error::Tag is not on main - refusing to release. Cut release tags from main only."
+            exit 1
+          }
+
+      - name: Build RPM package
+        id: rpm_build
+        uses: naveenrajm7/rpmbuild@master
+        with:
+          spec_file: "joplin-search-provider.spec"
+
+      - name: Create Release and Upload Asset
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: Release ${{ github.ref_name }}
+          generate_release_notes: true
+          files: ${{ steps.rpm_build.outputs.source_rpm_path }}
