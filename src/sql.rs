@@ -42,7 +42,7 @@ impl Sql {
             )
         };
 
-        let mut params: Vec<String> = Vec::new();
+        let mut params: Vec<String> = previous_ids.clone();
         let mut title_cases: Vec<String> = Vec::new();
         let mut body_cases: Vec<String> = Vec::new();
         for (i, arg) in arguments.iter().enumerate() {
