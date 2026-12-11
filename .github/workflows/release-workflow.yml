@@ -37,6 +37,7 @@ jobs:
         env:
           DEB_BUILD_OPTIONS: noautodbgsym
         with:
+          extra-build-deps: ca-certificates
           buildpackage-opts: --build=binary --no-sign
 
       - name: Locate Debian package
