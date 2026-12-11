@@ -11,12 +11,14 @@ use zbus::{Connection, interface};
 
 struct MyInterface {
     sql: Arc<Mutex<Sql>>,
+    last_terms: std::sync::Mutex<Vec<String>>,
 }
 
 impl MyInterface {
     pub fn new(sql: Sql) -> Self {
         MyInterface {
             sql: Arc::new(Mutex::new(sql)),
+            last_terms: std::sync::Mutex::new(Vec::new()),
         }
     }
 }
@@ -24,6 +26,7 @@ impl MyInterface {
 #[interface(name = "org.gnome.Shell.SearchProvider2")]
 impl MyInterface {
     async fn get_initial_result_set(&mut self, argument: Vec<String>) -> Vec<String> {
+        *self.last_terms.lock().unwrap() = argument.clone();
         let sql = self.sql.lock().await;
         sql.get_results(argument, Vec::new()).unwrap_or_else(|e| {
             eprintln!("get_results failed: {e}");
@@ -36,6 +39,7 @@ impl MyInterface {
         previous_results: Vec<String>,
         arguments: Vec<String>,
     ) -> Vec<String> {
+        *self.last_terms.lock().unwrap() = arguments.clone();
         let sql = self.sql.lock().await;
         sql.get_results(arguments, previous_results)
             .unwrap_or_else(|e| {
@@ -46,10 +50,11 @@ impl MyInterface {
 
     async fn get_result_metas(
         &mut self,
-        argument: Vec<String>,
+        passed_ids: Vec<String>,
     ) -> Vec<HashMap<String, Variant<'_>>> {
+        let terms = self.last_terms.lock().unwrap().clone();
         let sql = self.sql.lock().await;
-        let result = sql.get_metas(argument).unwrap_or_default();
+        let result = sql.get_metas(passed_ids, terms).unwrap_or_default();
 
         result
             .into_iter()

@@ -111,7 +111,11 @@ impl Sql {
         Ok(result)
     }
 
-    pub fn get_metas(&self, ids: Vec<String>) -> Result<Vec<HashMap<String, String>>> {
+    pub fn get_metas(
+        &self,
+        ids: Vec<String>,
+        terms: Vec<String>,
+    ) -> Result<Vec<HashMap<String, String>>> {
         if ids.is_empty() {
             return Ok(Vec::new());
         }
@@ -122,6 +126,8 @@ impl Sql {
 
         let placeholders = vec!["?"; ids.len()].join(", ");
         let mut result = Vec::new();
+
+        let term = terms.join(" ");
 
         let tag_query = format!(
             "SELECT tags.id, tags.title, GROUP_CONCAT(notes.title, ', ')
@@ -134,10 +140,10 @@ impl Sql {
         );
 
         let note_query = format!(
-            "SELECT id, title, SUBSTRING(body, 1, 100)
+            "SELECT id, title, SUBSTRING(body, MAX(INSTR(body, '{}') - 10, 1), 100)
             FROM notes
             WHERE id IN ({})",
-            placeholders
+            term, placeholders
         );
 
         let folder_query = format!(
