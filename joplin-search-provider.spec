@@ -1,6 +1,7 @@
 Name:           joplin-search-provider
 Version:        1.2.1
 Release:        1%{?dist}
+%global debug_package %{nil}
 Summary:        GNOME Shell Search Provider for Joplin notes
 
 License:        MIT
