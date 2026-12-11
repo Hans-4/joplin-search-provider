@@ -1,0 +1,3 @@
+target/release/joplin-search-provider usr/bin/
+data/io.github.hans4.JoplinSearchProvider.search-provider.ini usr/share/gnome-shell/search-providers/
+data/io.github.hans4.JoplinSearchProvider.service usr/share/dbus-1/services/

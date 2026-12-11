@@ -3,14 +3,14 @@ on:
     tags:
       - 'v*'
 
-name: Create RPM Release
+name: Create RPM and DEB Release
 
 permissions:
   contents: write
 
 jobs:
   build:
-    name: Create RPM Release
+    name: Create RPM and DEB Release
     runs-on: ubuntu-latest
 
     steps:
@@ -31,10 +31,26 @@ jobs:
         with:
           spec_file: "joplin-search-provider.spec"
 
-      - name: Create Release and Upload Asset
+      - name: Build Debian package
+        id: deb_build
+        uses: jtdor/build-deb-action@v1
+        env:
+          DEB_BUILD_OPTIONS: noautodbgsym
+        with:
+          buildpackage-opts: --build=binary --no-sign
+
+      - name: Locate Debian package
+        id: deb_locate
+        run: |
+          deb_path=$(ls debian/artifacts/*.deb | head -n1)
+          echo "deb_path=$deb_path" >> "$GITHUB_OUTPUT"
+
+      - name: Create Release and Upload Assets
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.ref_name }}
           name: Release ${{ github.ref_name }}
           generate_release_notes: true
-          files: ${{ steps.rpm_build.outputs.source_rpm_path }}
+          files: |
+            ${{ steps.rpm_build.outputs.source_rpm_path }}
+            ${{ steps.deb_locate.outputs.deb_path }}
