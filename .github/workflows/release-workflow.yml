@@ -65,6 +65,11 @@ jobs:
           DEB_BUILD_OPTIONS: noautodbgsym
         with:
           docker-image: rust:1-slim
+          setup-hook: |
+            ln -sf /usr/local/rustup/toolchains/*/bin/cargo /usr/local/bin/cargo
+            ln -sf /usr/local/rustup/toolchains/*/bin/rustc /usr/local/bin/rustc
+            /usr/local/bin/cargo --version
+            /usr/local/bin/rustc --version
           extra-build-deps: ca-certificates
           buildpackage-opts: --build=binary --no-sign
 
