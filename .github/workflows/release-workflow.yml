@@ -49,7 +49,7 @@ jobs:
             pkg=$(grep -m1 "^Name:" joplin-search-provider.spec | tr -s " " | cut -d " " -f2)
             ver=$(grep -m1 "^Version:" joplin-search-provider.spec | tr -s " " | cut -d " " -f2)
             git config --global --add safe.directory /src
-            git archive --prefix="${pkg}-${ver}/" --output="${HOME}/rpmbuild/SOURCES/${pkg}-${ver}.tar.gz" HEAD
+            git archive --prefix="${pkg}-${ver}/" --output="${HOME}/rpmbuild/SOURCES/v${ver}.tar.gz" HEAD
             cp joplin-search-provider.spec "${HOME}/rpmbuild/SPECS/"
             dnf builddep -y "${HOME}/rpmbuild/SPECS/joplin-search-provider.spec"
             rpmbuild -ba "${HOME}/rpmbuild/SPECS/joplin-search-provider.spec"

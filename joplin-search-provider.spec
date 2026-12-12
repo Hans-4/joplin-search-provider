@@ -6,7 +6,7 @@ Summary:        GNOME Shell Search Provider for Joplin notes
 
 License:        MIT
 URL:            https://github.com/Hans-4/joplin-search-provider
-Source0:        joplin-search-provider-%{version}.tar.gz
+Source0:        %{url}/archive/refs/tags/v%{version}.tar.gz
 
 BuildRequires:  cargo
 BuildRequires:  gcc
