@@ -64,6 +64,7 @@ jobs:
         env:
           DEB_BUILD_OPTIONS: noautodbgsym
         with:
+          docker-image: rust:1-slim
           extra-build-deps: ca-certificates
           buildpackage-opts: --build=binary --no-sign
 
