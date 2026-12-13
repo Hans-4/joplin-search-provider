@@ -1,3 +1,5 @@
 /target
 .idea/
 rpmbuild
+.vscode/
+packaging-artifacts/
