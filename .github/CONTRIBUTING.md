@@ -1,10 +1,3 @@
-Create tarball
-```bash
-git archive --prefix='joplin-search-provider-[current version e.g 1.2.1]/' \
-  --output="$HOME/rpmbuild/SOURCES/[current version e.g. v1.2.1].tar.gz" HEAD
-```
-
-
 ### Build packages
 
 
