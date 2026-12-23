@@ -120,3 +120,17 @@ jobs:
             ${{ steps.packages.outputs.srpm_path }}
             ${{ steps.packages.outputs.rpm_path }}
             ${{ steps.packages.outputs.deb_path }}
+
+  dispatch:
+    needs: build
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger package repository publish
+        env:
+          GH_TOKEN: ${{ secrets.IO_REPO_TOKEN }}
+        run: |
+          gh api --method POST repos/Hans-4/joplin-search-provider.io/dispatches \
+            -f event_type=publish-packages \
+            -f "client_payload[release_tag]=$GITHUB_REF_NAME"
+            
