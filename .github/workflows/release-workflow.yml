@@ -93,7 +93,10 @@ jobs:
         id: packages
         run: |
           set -euo pipefail
-          srpm_path=$(ls packaging-artifacts/*.src.rpm | head -n1)
+          srpm_path=""
+          if [ "${{ matrix.arch }}" = "x86_64" ]; then
+            srpm_path=$(ls packaging-artifacts/*.src.rpm | head -n1)
+          fi
           rpm_path=$(ls packaging-artifacts/*.rpm | grep -v "\.src\.rpm$" | head -n1)
           deb_path=$(ls debian/artifacts/*.deb | head -n1)
           echo "srpm_path=$srpm_path" >> "$GITHUB_OUTPUT"
@@ -120,3 +123,17 @@ jobs:
             ${{ steps.packages.outputs.srpm_path }}
             ${{ steps.packages.outputs.rpm_path }}
             ${{ steps.packages.outputs.deb_path }}
+
+  dispatch:
+    needs: build
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger package repository publish
+        env:
+          GH_TOKEN: ${{ secrets.IO_REPO_TOKEN }}
+        run: |
+          gh api --method POST repos/Hans-4/joplin-search-provider.io/dispatches \
+            -f event_type=publish-packages \
+            -f "client_payload[release_tag]=$GITHUB_REF_NAME"
+            
