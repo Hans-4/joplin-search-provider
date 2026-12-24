@@ -1,4 +1,4 @@
-use rusqlite::{Connection as SqliteConnection, Result};
+use rusqlite::{Connection as SqliteConnection, OpenFlags, Result};
 use std::collections::HashMap;
 
 pub struct Sql {
@@ -11,7 +11,10 @@ impl Sql {
             let home = std::env::var("HOME").expect("HOME not set");
             format!("{}/.config/joplin-desktop/database.sqlite", home)
         });
-        let conn = SqliteConnection::open(&_db_path)?;
+        let conn = SqliteConnection::open_with_flags(
+            &_db_path,
+            OpenFlags::SQLITE_OPEN_READ_ONLY
+        )?;
         Ok(Sql { conn, _db_path })
     }
 
