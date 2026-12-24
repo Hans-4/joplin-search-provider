@@ -127,7 +127,7 @@ impl Sql {
         let folder_icon = "folder".to_string();
         let tag_icon = "user-bookmarks".to_string();
 
-        let placeholders = vec!["?"; ids.len()].join(", ");
+        let placeholders = vec!["?"; ids.len()].join(", "); //Place parameter for every id from list into the query
         let mut result = Vec::new();
 
         let term = terms.join(" ");
@@ -143,11 +143,14 @@ impl Sql {
         );
 
         let note_query = format!(
-            "SELECT id, title, SUBSTRING(body, MAX(INSTR(body, '{}') - 10, 1), 100)
+            "SELECT id, title, SUBSTRING(body, MAX(INSTR(body, ?) - 10, 1), 100)
             FROM notes
             WHERE id IN ({})",
-            term, placeholders
+            placeholders
         );
+
+        let mut note_params = vec![term];
+        note_params.extend(ids.iter().cloned()); //[term, id1, id2, ...]
 
         let folder_query = format!(
             "SELECT folders.id, folders.title, GROUP_CONCAT(notes.title, ', ')
@@ -158,53 +161,54 @@ impl Sql {
             placeholders
         );
 
-        self.append_metadata_rows(&tag_query, &ids, &mut result, &tag_icon)?;
-        self.append_metadata_rows(&folder_query, &ids, &mut result, &folder_icon)?;
-        self.append_metadata_rows(&note_query, &ids, &mut result, &note_icon)?;
+        append_metadata_rows(&self.conn, &tag_query, &ids, &ids, &mut result, &tag_icon)?;
+        append_metadata_rows(&self.conn, &folder_query, &ids, &ids, &mut result, &folder_icon)?;
+        append_metadata_rows(&self.conn, &note_query, &ids, &note_params, &mut result, &note_icon)?;
+
+        fn append_metadata_rows(
+            conn: &SqliteConnection,
+            query: &str,
+            ids: &[String],
+            params: &[String],
+            result: &mut Vec<HashMap<String, String>>,
+            icon: &str,
+        ) -> Result<()> {
+            let mut stmt = conn.prepare(query)?;
+            let rows = stmt.query_map(
+                rusqlite::params_from_iter(params.iter()),
+                |row: &rusqlite::Row| {
+                    Ok((
+                        row.get::<_, String>(0)?,
+                        row.get::<_, String>(1)?,
+                        row.get::<_, Option<String>>(2)?,
+                    ))
+                },
+            )?;
+
+            let mut by_id: HashMap<String, (String, Option<String>)> = HashMap::new();
+            for row in rows {
+                let (id, name, description) = row?;
+                by_id.insert(id, (name, description));
+            }
+
+            for id in ids {
+                if let Some((name, description)) = by_id.get(id) {
+                    let mut metadata = HashMap::new();
+                    metadata.insert("id".to_string(), id.clone());
+                    metadata.insert("name".to_string(), name.clone());
+                    metadata.insert(
+                        "description".to_string(),
+                        description.clone().unwrap_or_default(),
+                    );
+                    metadata.insert("icon".to_string(), icon.to_string());
+                    result.push(metadata);
+                }
+            }
+
+            Ok(())
+        }
 
         Ok(result)
-    }
-
-    fn append_metadata_rows(
-        &self,
-        query: &str,
-        ids: &[String],
-        result: &mut Vec<HashMap<String, String>>,
-        icon: &str,
-    ) -> Result<()> {
-        let mut stmt = self.conn.prepare(query)?;
-        let rows = stmt.query_map(
-            rusqlite::params_from_iter(ids.iter()),
-            |row: &rusqlite::Row| {
-                Ok((
-                    row.get::<_, String>(0)?,
-                    row.get::<_, String>(1)?,
-                    row.get::<_, Option<String>>(2)?,
-                ))
-            },
-        )?;
-
-        let mut by_id: HashMap<String, (String, Option<String>)> = HashMap::new();
-        for row in rows {
-            let (id, name, description) = row?;
-            by_id.insert(id, (name, description));
-        }
-
-        for id in ids {
-            if let Some((name, description)) = by_id.get(id) {
-                let mut metadata = HashMap::new();
-                metadata.insert("id".to_string(), id.clone());
-                metadata.insert("name".to_string(), name.clone());
-                metadata.insert(
-                    "description".to_string(),
-                    description.clone().unwrap_or_default(),
-                );
-                metadata.insert("icon".to_string(), icon.to_string());
-                result.push(metadata);
-            }
-        }
-
-        Ok(())
     }
 
     pub fn get_type(&self, id: &str) -> Result<Option<String>> {
