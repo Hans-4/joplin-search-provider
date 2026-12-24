@@ -11,10 +11,7 @@ impl Sql {
             let home = std::env::var("HOME").expect("HOME not set");
             format!("{}/.config/joplin-desktop/database.sqlite", home)
         });
-        let conn = SqliteConnection::open_with_flags(
-            &_db_path,
-            OpenFlags::SQLITE_OPEN_READ_ONLY
-        )?;
+        let conn = SqliteConnection::open_with_flags(&_db_path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
         Ok(Sql { conn, _db_path })
     }
 
@@ -169,8 +166,22 @@ impl Sql {
         );
 
         append_metadata_rows(&self.conn, &tag_query, &ids, &ids, &mut result, &tag_icon)?;
-        append_metadata_rows(&self.conn, &folder_query, &ids, &ids, &mut result, &folder_icon)?;
-        append_metadata_rows(&self.conn, &note_query, &ids, &note_params, &mut result, &note_icon)?;
+        append_metadata_rows(
+            &self.conn,
+            &folder_query,
+            &ids,
+            &ids,
+            &mut result,
+            &folder_icon,
+        )?;
+        append_metadata_rows(
+            &self.conn,
+            &note_query,
+            &ids,
+            &note_params,
+            &mut result,
+            &note_icon,
+        )?;
 
         fn append_metadata_rows(
             conn: &SqliteConnection,
