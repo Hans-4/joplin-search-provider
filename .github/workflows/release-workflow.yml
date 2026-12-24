@@ -93,7 +93,10 @@ jobs:
         id: packages
         run: |
           set -euo pipefail
-          srpm_path=$(ls packaging-artifacts/*.src.rpm | head -n1)
+          srpm_path=""
+          if [ "${{ matrix.arch }}" = "x86_64" ]; then
+            srpm_path=$(ls packaging-artifacts/*.src.rpm | head -n1)
+          fi
           rpm_path=$(ls packaging-artifacts/*.rpm | grep -v "\.src\.rpm$" | head -n1)
           deb_path=$(ls debian/artifacts/*.deb | head -n1)
           echo "srpm_path=$srpm_path" >> "$GITHUB_OUTPUT"
