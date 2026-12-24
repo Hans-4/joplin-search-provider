@@ -49,10 +49,16 @@ impl Sql {
         let mut title_cases: Vec<String> = Vec::new();
         let mut body_cases: Vec<String> = Vec::new();
         for (i, arg) in arguments.iter().enumerate() {
-            let exact = param_offset + i * 2 + 1;
-            let pattern = param_offset + i * 2 + 2;
-            params.push(arg.clone());
-            params.push(format!("%{}%", escape_like(arg)));
+            let exact = param_offset + i * 3 + 1; //1, 4, 7, ...
+            let escaped = param_offset + i * 3 + 2; //2, 5, 8, ...
+            let pattern = param_offset + i * 3 + 3; //3, 6, 9, ...
+
+            let escaped_arg = escape_like(arg);
+
+            //Example input: "hi"
+            params.push(arg.clone()); //Matches: hi, HI
+            params.push(escaped_arg.clone()); //Matches: hi, his, hi there
+            params.push(format!("%{}%", escaped_arg)); //Matches: hi, his, this
 
             //Weights different types of results:
             // 1. exact match
@@ -62,16 +68,17 @@ impl Sql {
             title_cases.push(format!(
                 "CASE \
                  WHEN title COLLATE NOCASE = ?{exact} THEN 100 \
-                 WHEN title COLLATE NOCASE LIKE ?{exact} || '%' THEN 80 \
-                 WHEN title COLLATE NOCASE LIKE '% ' || ?{pattern} ESCAPE '\\' THEN 70 \
+                 WHEN title COLLATE NOCASE LIKE ?{escaped} || '%' ESCAPE '\\' THEN 80 \
+                 WHEN title COLLATE NOCASE LIKE '% ' || ?{escaped} || '%' ESCAPE '\\' THEN 70 \
                  WHEN title COLLATE NOCASE LIKE ?{pattern} ESCAPE '\\' THEN 50 \
                  ELSE 0 END"
             ));
+
             //Worth less than matches in title
             body_cases.push(format!(
                 "CASE \
-                 WHEN body LIKE ?{exact} || '%' THEN 70 \
-                 WHEN body LIKE '% ' || ?{pattern} ESCAPE '\\' THEN 60 \
+                 WHEN body LIKE ?{escaped} || '%' ESCAPE '\\' THEN 70 \
+                 WHEN body LIKE '% ' || ?{escaped} || '%' ESCAPE '\\' THEN 60 \
                  WHEN body LIKE ?{pattern} ESCAPE '\\' THEN 40 \
                  ELSE 0 END"
             ));
@@ -132,10 +139,6 @@ impl Sql {
 
         let term = search_terms.join(" ");
 
-        let search_term = term
-            .replace("'", "''") // ' -> ''
-            .replace("\\", "\\\\"); // \ -> \\
-
         let tag_query = format!(
             "SELECT tags.id, tags.title, GROUP_CONCAT(notes.title, ', ')
              FROM tags
@@ -153,8 +156,8 @@ impl Sql {
             placeholders
         );
 
-        let mut note_params = vec![search_term];
-        note_params.extend(ids.iter().cloned()); //[search_term, id1, id2, ...]
+        let mut note_params = vec![term];
+        note_params.extend(ids.iter().cloned()); // [term, id1, id2, ...]
 
         let folder_query = format!(
             "SELECT folders.id, folders.title, GROUP_CONCAT(notes.title, ', ')
