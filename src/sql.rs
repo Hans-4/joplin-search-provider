@@ -117,7 +117,7 @@ impl Sql {
     pub fn get_metas(
         &self,
         ids: Vec<String>,
-        terms: Vec<String>,
+        search_terms: Vec<String>,
     ) -> Result<Vec<HashMap<String, String>>> {
         if ids.is_empty() {
             return Ok(Vec::new());
@@ -130,7 +130,11 @@ impl Sql {
         let placeholders = vec!["?"; ids.len()].join(", "); //Place parameter for every id from list into the query
         let mut result = Vec::new();
 
-        let term = terms.join(" ");
+        let term = search_terms.join(" ");
+
+        let search_term = term
+            .replace("'", "''") // ' -> ''
+            .replace("\\", "\\\\"); // \ -> \\
 
         let tag_query = format!(
             "SELECT tags.id, tags.title, GROUP_CONCAT(notes.title, ', ')
@@ -149,8 +153,8 @@ impl Sql {
             placeholders
         );
 
-        let mut note_params = vec![term];
-        note_params.extend(ids.iter().cloned()); //[term, id1, id2, ...]
+        let mut note_params = vec![search_term];
+        note_params.extend(ids.iter().cloned()); //[search_term, id1, id2, ...]
 
         let folder_query = format!(
             "SELECT folders.id, folders.title, GROUP_CONCAT(notes.title, ', ')
@@ -167,13 +171,13 @@ impl Sql {
 
         fn append_metadata_rows(
             conn: &SqliteConnection,
-            query: &str,
+            sql_query: &str,
             ids: &[String],
             params: &[String],
             result: &mut Vec<HashMap<String, String>>,
             icon: &str,
         ) -> Result<()> {
-            let mut stmt = conn.prepare(query)?;
+            let mut stmt = conn.prepare(sql_query)?;
             let rows = stmt.query_map(
                 rusqlite::params_from_iter(params.iter()),
                 |row: &rusqlite::Row| {
