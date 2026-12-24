@@ -9,7 +9,14 @@ on:
       - 'Cargo.lock'
       - '.github/workflows/packaging.yml'
   push:
-    branches: [ "develop" ]
+    branches:
+      - develop
+    paths:
+      - 'joplin-search-provider.spec'
+      - 'debian/**'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - '.github/workflows/packaging.yml'
 
 jobs:
   build:
