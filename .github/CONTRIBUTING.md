@@ -23,7 +23,7 @@ Build DEB
 podman run --rm -v "$PWD:/src:Z" -w /src rust:1-slim bash -c '
   ln -sf /usr/local/rustup/toolchains/*/bin/cargo /usr/local/bin/cargo
   ln -sf /usr/local/rustup/toolchains/*/bin/rustc /usr/local/bin/rustc
-  apt-get update && apt-get install -y devscripts pkg-config libglib2.0-dev libsqlite3-dev
+  apt-get update && apt-get install -y devscripts pkg-config libglib2.0-dev libsqlite3-dev cargo
   dpkg-buildpackage -us -uc -b
 '
 ```
