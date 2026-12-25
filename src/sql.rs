@@ -226,7 +226,9 @@ impl Sql {
             Ok(())
         }
 
-        fn strip_newline_escapes(mut results: Vec<HashMap<String, String>>, ) -> Result<Vec<HashMap<String, String>>, String> {
+        fn strip_newline_escapes(
+            mut results: Vec<HashMap<String, String>>,
+        ) -> Result<Vec<HashMap<String, String>>, String> {
             for result in results.iter_mut() {
                 if let Some(description) = result.remove("description") {
                     let formatted = description.replace("\n", " ");
