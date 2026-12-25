@@ -1,4 +1,4 @@
-use rusqlite::{Connection as SqliteConnection, Result};
+use rusqlite::{Connection as SqliteConnection, OpenFlags, Result};
 use std::collections::HashMap;
 
 pub struct Sql {
@@ -11,7 +11,7 @@ impl Sql {
             let home = std::env::var("HOME").expect("HOME not set");
             format!("{}/.config/joplin-desktop/database.sqlite", home)
         });
-        let conn = SqliteConnection::open(&_db_path)?;
+        let conn = SqliteConnection::open_with_flags(&_db_path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
         Ok(Sql { conn, _db_path })
     }
 
@@ -46,10 +46,16 @@ impl Sql {
         let mut title_cases: Vec<String> = Vec::new();
         let mut body_cases: Vec<String> = Vec::new();
         for (i, arg) in arguments.iter().enumerate() {
-            let exact = param_offset + i * 2 + 1;
-            let pattern = param_offset + i * 2 + 2;
-            params.push(arg.clone());
-            params.push(format!("%{}%", escape_like(arg)));
+            let exact = param_offset + i * 3 + 1; //1, 4, 7, ...
+            let escaped = param_offset + i * 3 + 2; //2, 5, 8, ...
+            let pattern = param_offset + i * 3 + 3; //3, 6, 9, ...
+
+            let escaped_arg = escape_like(arg);
+
+            //Example input: "hi"
+            params.push(arg.clone()); //Matches: hi, HI
+            params.push(escaped_arg.clone()); //Matches: hi, his, hi there
+            params.push(format!("%{}%", escaped_arg)); //Matches: hi, his, this
 
             //Weights different types of results:
             // 1. exact match
@@ -59,16 +65,17 @@ impl Sql {
             title_cases.push(format!(
                 "CASE \
                  WHEN title COLLATE NOCASE = ?{exact} THEN 100 \
-                 WHEN title COLLATE NOCASE LIKE ?{exact} || '%' THEN 80 \
-                 WHEN title COLLATE NOCASE LIKE '% ' || ?{pattern} ESCAPE '\\' THEN 70 \
+                 WHEN title COLLATE NOCASE LIKE ?{escaped} || '%' ESCAPE '\\' THEN 80 \
+                 WHEN title COLLATE NOCASE LIKE '% ' || ?{escaped} || '%' ESCAPE '\\' THEN 70 \
                  WHEN title COLLATE NOCASE LIKE ?{pattern} ESCAPE '\\' THEN 50 \
                  ELSE 0 END"
             ));
+
             //Worth less than matches in title
             body_cases.push(format!(
                 "CASE \
-                 WHEN body LIKE ?{exact} || '%' THEN 70 \
-                 WHEN body LIKE '% ' || ?{pattern} ESCAPE '\\' THEN 60 \
+                 WHEN body LIKE ?{escaped} || '%' ESCAPE '\\' THEN 70 \
+                 WHEN body LIKE '% ' || ?{escaped} || '%' ESCAPE '\\' THEN 60 \
                  WHEN body LIKE ?{pattern} ESCAPE '\\' THEN 40 \
                  ELSE 0 END"
             ));
@@ -114,7 +121,7 @@ impl Sql {
     pub fn get_metas(
         &self,
         ids: Vec<String>,
-        terms: Vec<String>,
+        search_terms: Vec<String>,
     ) -> Result<Vec<HashMap<String, String>>> {
         if ids.is_empty() {
             return Ok(Vec::new());
@@ -124,10 +131,10 @@ impl Sql {
         let folder_icon = "folder".to_string();
         let tag_icon = "user-bookmarks".to_string();
 
-        let placeholders = vec!["?"; ids.len()].join(", ");
+        let placeholders = vec!["?"; ids.len()].join(", "); //Place parameter for every id from list into the query
         let mut result = Vec::new();
 
-        let term = terms.join(" ");
+        let term = search_terms.join(" ");
 
         let tag_query = format!(
             "SELECT tags.id, tags.title, GROUP_CONCAT(notes.title, ', ')
@@ -140,11 +147,14 @@ impl Sql {
         );
 
         let note_query = format!(
-            "SELECT id, title, SUBSTRING(body, MAX(INSTR(body, '{}') - 10, 1), 100)
+            "SELECT id, title, SUBSTRING(body, MAX(INSTR(body, ?) - 10, 1), 100)
             FROM notes
             WHERE id IN ({})",
-            term, placeholders
+            placeholders
         );
+
+        let mut note_params = vec![term];
+        note_params.extend(ids.iter().cloned()); // [term, id1, id2, ...]
 
         let folder_query = format!(
             "SELECT folders.id, folders.title, GROUP_CONCAT(notes.title, ', ')
@@ -155,53 +165,82 @@ impl Sql {
             placeholders
         );
 
-        self.append_metadata_rows(&tag_query, &ids, &mut result, &tag_icon)?;
-        self.append_metadata_rows(&folder_query, &ids, &mut result, &folder_icon)?;
-        self.append_metadata_rows(&note_query, &ids, &mut result, &note_icon)?;
-
-        Ok(result)
-    }
-
-    fn append_metadata_rows(
-        &self,
-        query: &str,
-        ids: &[String],
-        result: &mut Vec<HashMap<String, String>>,
-        icon: &str,
-    ) -> Result<()> {
-        let mut stmt = self.conn.prepare(query)?;
-        let rows = stmt.query_map(
-            rusqlite::params_from_iter(ids.iter()),
-            |row: &rusqlite::Row| {
-                Ok((
-                    row.get::<_, String>(0)?,
-                    row.get::<_, String>(1)?,
-                    row.get::<_, Option<String>>(2)?,
-                ))
-            },
+        append_metadata_rows(&self.conn, &tag_query, &ids, &ids, &mut result, &tag_icon)?;
+        append_metadata_rows(
+            &self.conn,
+            &folder_query,
+            &ids,
+            &ids,
+            &mut result,
+            &folder_icon,
+        )?;
+        append_metadata_rows(
+            &self.conn,
+            &note_query,
+            &ids,
+            &note_params,
+            &mut result,
+            &note_icon,
         )?;
 
-        let mut by_id: HashMap<String, (String, Option<String>)> = HashMap::new();
-        for row in rows {
-            let (id, name, description) = row?;
-            by_id.insert(id, (name, description));
-        }
+        fn append_metadata_rows(
+            conn: &SqliteConnection,
+            sql_query: &str,
+            ids: &[String],
+            params: &[String],
+            result: &mut Vec<HashMap<String, String>>,
+            icon: &str,
+        ) -> Result<()> {
+            let mut stmt = conn.prepare(sql_query)?;
+            let rows = stmt.query_map(
+                rusqlite::params_from_iter(params.iter()),
+                |row: &rusqlite::Row| {
+                    Ok((
+                        row.get::<_, String>(0)?,
+                        row.get::<_, String>(1)?,
+                        row.get::<_, Option<String>>(2)?,
+                    ))
+                },
+            )?;
 
-        for id in ids {
-            if let Some((name, description)) = by_id.get(id) {
-                let mut metadata = HashMap::new();
-                metadata.insert("id".to_string(), id.clone());
-                metadata.insert("name".to_string(), name.clone());
-                metadata.insert(
-                    "description".to_string(),
-                    description.clone().unwrap_or_default(),
-                );
-                metadata.insert("icon".to_string(), icon.to_string());
-                result.push(metadata);
+            let mut by_id: HashMap<String, (String, Option<String>)> = HashMap::new();
+            for row in rows {
+                let (id, name, description) = row?;
+                by_id.insert(id, (name, description));
             }
+
+            for id in ids {
+                if let Some((name, description)) = by_id.get(id) {
+                    let mut metadata = HashMap::new();
+                    metadata.insert("id".to_string(), id.clone());
+                    metadata.insert("name".to_string(), name.clone());
+                    metadata.insert(
+                        "description".to_string(),
+                        description.clone().unwrap_or_default(),
+                    );
+                    metadata.insert("icon".to_string(), icon.to_string());
+                    result.push(metadata);
+                }
+            }
+
+            Ok(())
         }
 
-        Ok(())
+        fn strip_newline_escapes(
+            mut results: Vec<HashMap<String, String>>,
+        ) -> Result<Vec<HashMap<String, String>>, String> {
+            for result in results.iter_mut() {
+                if let Some(description) = result.remove("description") {
+                    let formatted = description.replace("\n", " ");
+                    result.insert("description".to_string(), formatted);
+                }
+            }
+            Ok(results)
+        }
+
+        result = strip_newline_escapes(result).unwrap();
+
+        Ok(result)
     }
 
     pub fn get_type(&self, id: &str) -> Result<Option<String>> {

@@ -1,5 +1,5 @@
 Name:           joplin-search-provider
-Version:        1.2.1
+Version:        1.2.2
 Release:        1%{?dist}
 %global debug_package %{nil}
 Summary:        GNOME Shell Search Provider for Joplin notes
@@ -40,6 +40,11 @@ install -Dm0644 data/io.github.hans4.JoplinSearchProvider.service \
 %{_datadir}/gnome-shell/search-providers/io.github.hans4.JoplinSearchProvider.search-provider.ini
 
 %changelog
+* Fri Dec 25 2026 Hans-4 <hannes.dev@gmx.de> - 1.2.2-1
+- Fix note previews by stripping newline escape sequences
+- Enhance SQL query safety and formatting
+- Add aarch64 build to release workflow
+
 * Fri Dec 11 2026 Hans-4 <hannes.dev@gmx.de> - 1.2.1-1
 - Fix subsearch filtering
 - Improve preview
