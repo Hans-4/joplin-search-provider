@@ -1,3 +1,11 @@
+joplin-search-provider (1.2.2) stable; urgency=medium
+
+  * Fix note previews by stripping newline escape sequences
+  * Enhance SQL query safety and formatting
+  * Add aarch64 build to release workflow
+
+ -- Hans-4 <hannes.dev@gmx.de>  Fri, 25 Dec 2026 15:36:35 +0100
+
 joplin-search-provider (1.2.1) stable; urgency=medium
 
   * First .deb package release
