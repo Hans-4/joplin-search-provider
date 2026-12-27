@@ -89,43 +89,27 @@ jobs:
             packaging-artifacts/*.rpm
             debian/artifacts/*.deb
 
-      - name: Locate packages
-        id: packages
-        run: |
-          set -euo pipefail
-          srpm_path=""
-          if [ "${{ matrix.arch }}" = "x86_64" ]; then
-            srpm_path=$(ls packaging-artifacts/*.src.rpm | head -n1)
-          fi
-          rpm_path=$(ls packaging-artifacts/*.rpm | grep -v "\.src\.rpm$" | head -n1)
-          deb_path=$(ls debian/artifacts/*.deb | head -n1)
-          echo "srpm_path=$srpm_path" >> "$GITHUB_OUTPUT"
-          echo "rpm_path=$rpm_path" >> "$GITHUB_OUTPUT"
-          echo "deb_path=$deb_path" >> "$GITHUB_OUTPUT"
-
-      - name: Upload build artifacts
-        if: github.ref_type != 'tag'
-        uses: actions/upload-artifact@v4
+  release:
+    needs: build
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download all artifacts
+        uses: actions/download-artifact@v4
         with:
-          name: packages
-          path: |
-            packaging-artifacts/*.rpm
-            debian/artifacts/*.deb
+          path: artifacts
+          merge-multiple: true
 
       - name: Create Release and Upload Assets
-        if: github.ref_type == 'tag'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.ref_name }}
           name: ${{ github.ref_name }}
           generate_release_notes: true
-          files: |
-            ${{ steps.packages.outputs.srpm_path }}
-            ${{ steps.packages.outputs.rpm_path }}
-            ${{ steps.packages.outputs.deb_path }}
+          files: artifacts/**
 
   dispatch:
-    needs: build
+    needs: release
     if: github.ref_type == 'tag'
     runs-on: ubuntu-latest
     steps:
@@ -136,4 +120,3 @@ jobs:
           gh api --method POST repos/Hans-4/joplin-search-provider.io/dispatches \
             -f event_type=publish-packages \
             -f "client_payload[release_tag]=$GITHUB_REF_NAME"
-            
